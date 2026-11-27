@@ -34,6 +34,8 @@
 #include "follower_npc.h"
 #include "gpu_regs.h"
 #include "heal_location.h"
+#include "house_building.h"
+#include "house_plot.h"
 #include "io_reg.h"
 #include "item.h"
 #include "item_icon.h"
@@ -84,6 +86,7 @@
 #include "constants/event_object_movement.h"
 #include "constants/event_objects.h"
 #include "constants/layouts.h"
+#include "constants/map_event_ids.h"
 #include "constants/region_map_sections.h"
 #include "constants/rgb.h"
 #include "constants/songs.h"
@@ -574,7 +577,7 @@ void LoadSaveblockObjEventScripts(void)
     struct ObjectEventTemplate *savObjTemplates = gSaveBlock1Ptr->objectEventTemplates;
     s32 i;
 
-    for (i = 0; i < OBJECT_EVENT_TEMPLATES_COUNT; i++)
+    for (i = 0; i < gMapHeader.events->objectEventCount; i++)
         savObjTemplates[i].script = mapHeaderObjTemplates[i].script;
 }
 
@@ -2138,9 +2141,155 @@ static void FieldCB_FadeTryShowMapPopup(void)
     FieldCB_WarpExitFadeFromBlack();
 }
 
+// The detached Sendai yard kept its original map ID so V1/V2 saves remain readable.
+static bool32 NeedsHouseMapRefresh(u16 map)
+{
+    const struct ObjectEventTemplate *cached = gSaveBlock1Ptr->objectEventTemplates;
+    const struct MapEvents *events = gMapHeader.events;
+    u32 count = events->objectEventCount;
+
+    if (map == MAP_SENDAI_HOMESTEAD_YARD)
+        return TRUE;
+    if (map == MAP_ROUTE103 || map == MAP_ROUTE103_HOMESTEAD_DAY_CARE)
+    {
+        // The earlier route had trainer templates and the caretaker used to
+        // live indoors. Compare stable identity fields, not movable positions
+        // or ROM script pointers (which can change with every build).
+        if (count < OBJECT_EVENT_TEMPLATES_COUNT && cached[count].localId != LOCALID_NONE)
+            return TRUE;
+        for (u32 i = 0; i < count; i++)
+        {
+            const struct ObjectEventTemplate *current = &events->objectEvents[i];
+            if (cached[i].localId != current->localId || cached[i].graphicsId != current->graphicsId
+             || cached[i].flagId != current->flagId)
+                return TRUE;
+        }
+        return FALSE;
+    }
+    if (map == MAP_LITTLEROOT_TOWN && count < OBJECT_EVENT_TEMPLATES_COUNT
+     && cached[count].graphicsId == OBJ_EVENT_GFX_HIKER && cached[count].x == 43 && cached[count].y == 56)
+        return TRUE;
+    if (map == MAP_LITTLEROOT_TOWN || map == MAP_OLDALE_TOWN || map == MAP_ROUTE110)
+    {
+        // Route actors can still be in view across any of its three connections.
+        const struct MapEvents *route = Overworld_GetMapHeaderByGroupAndId(MAP_GROUP(MAP_ROUTE103), MAP_NUM(MAP_ROUTE103))->events;
+        for (u32 i = 0; i < OBJECT_EVENTS_COUNT; i++)
+        {
+            const struct ObjectEvent *event = &gSaveBlock1Ptr->objectEvents[i];
+            if (!event->active || event->mapGroup != MAP_GROUP(MAP_ROUTE103) || event->mapNum != MAP_NUM(MAP_ROUTE103)
+             || event->localId == LOCALID_NONE || event->localId > OBJECT_EVENT_TEMPLATES_COUNT)
+                continue;
+            if (event->localId > route->objectEventCount)
+                return TRUE;
+            const struct ObjectEventTemplate *anchor = &route->objectEvents[event->localId - 1];
+            if (anchor->movementType == MOVEMENT_TYPE_BERRY_TREE_GROWTH)
+            {
+                if (event->movementType != MOVEMENT_TYPE_BERRY_TREE_GROWTH
+                 || event->trainerRange_berryTreeId != anchor->trainerRange_berryTreeId || !HouseFarm_IsOpen())
+                    return TRUE;
+            }
+            else if (event->graphicsId != anchor->graphicsId)
+                return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+// An older save can be standing on the newly moved nursery or on one of the
+// relocated estate objects. The map and its owned facilities are loaded here.
+static bool32 MoveOutOfDayCareFootprint(s16 *x, s16 *y)
+{
+    // Before the nursery was put up for sale, this footprint was open lawn
+    // in an unpurchased save. The penned-in grass has no exit either.
+    if (!HousePlot_IsDayCareObstacle(*x, *y))
+        return FALSE;
+    *x = HOUSE_DAY_CARE_DOOR_X;
+    *y = HOUSE_DAY_CARE_DOOR_Y + 1;
+    return TRUE;
+}
+
+static void AdjustRoute103ResumePosition(s16 *x, s16 *y)
+{
+    if (MoveOutOfDayCareFootprint(x, y))
+        return;
+    bool32 blocked = !AreCoordsInsidePlayerMap(*x + MAP_OFFSET, *y + MAP_OFFSET)
+                  || MapGridGetCollisionAt(*x + MAP_OFFSET, *y + MAP_OFFSET);
+    const struct MapEvents *events = gMapHeader.events;
+
+    for (u32 i = 0; !blocked && i < events->objectEventCount; i++)
+    {
+        const struct ObjectEventTemplate *actor = &events->objectEvents[i];
+        if (actor->x != *x || (actor->flagId && FlagGet(actor->flagId)))
+            continue;
+        s16 actorY = actor->y;
+        if (actor->flagId == FLAG_HIDE_ROUTE103_DAY_CARE_MAN && FlagGet(FLAG_PENDING_DAYCARE_EGG))
+            actorY++;
+        blocked = actorY == *y;
+    }
+    if (blocked)
+    {
+        if (*x >= HOUSE_DAY_CARE_DOOR_X - 5 && *x <= HOUSE_DAY_CARE_DOOR_X + 3 && HouseDayCare_IsBuilt())
+        {
+            *x = HOUSE_DAY_CARE_DOOR_X;
+            *y = HOUSE_DAY_CARE_DOOR_Y + 1;
+        }
+        else
+        {
+            *x = HOUSE_ROUTE_DOOR_X;
+            *y = HOUSE_ROUTE_DOOR_Y + 1;
+        }
+    }
+}
+
+static void SetHouseMapContinueWarp(u16 map, bool32 refresh)
+{
+    struct WarpData *warp = &gSaveBlock1Ptr->continueGameWarp;
+    s16 x = gSaveBlock1Ptr->pos.x;
+    s16 y = gSaveBlock1Ptr->pos.y;
+
+    if (UseContinueGameWarp())
+    {
+        if (warp->mapGroup == MAP_GROUP(MAP_SENDAI_HOMESTEAD_YARD)
+         && warp->mapNum == MAP_NUM(MAP_SENDAI_HOMESTEAD_YARD))
+            SetWarpData(warp, MAP_GROUP(MAP_ROUTE103), MAP_NUM(MAP_ROUTE103), WARP_ID_NONE, 2, 14);
+        else if (warp->mapGroup == MAP_GROUP(MAP_ROUTE103)
+              && warp->mapNum == MAP_NUM(MAP_ROUTE103) && warp->warpId == WARP_ID_NONE)
+        {
+            if (map == MAP_ROUTE103)
+                AdjustRoute103ResumePosition(&warp->x, &warp->y);
+            else
+                MoveOutOfDayCareFootprint(&warp->x, &warp->y);
+        }
+        return;
+    }
+    // The new facade can cover a saved player even if the actor templates
+    // already match this version. A normal Continue warp respawns them outside.
+    if (!refresh && (map != MAP_ROUTE103 || !HousePlot_IsDayCareObstacle(x, y)))
+        return;
+
+    if (map == MAP_SENDAI_HOMESTEAD_YARD)
+    {
+        map = MAP_ROUTE103;
+        x = 2;
+        y = 14;
+    }
+    else if (map == MAP_ROUTE103)
+        AdjustRoute103ResumePosition(&x, &y);
+    else if (map == MAP_LITTLEROOT_TOWN
+          && (!AreCoordsInsidePlayerMap(x + MAP_OFFSET, y + MAP_OFFSET) || MapGridGetCollisionAt(x + MAP_OFFSET, y + MAP_OFFSET)))
+    {
+        x = 52;
+        y = 68;
+    }
+    SetWarpData(warp, MAP_GROUP(map), MAP_NUM(map), WARP_ID_NONE, x, y);
+    SetContinueGameWarpStatus();
+}
+
 void CB2_ContinueSavedGame(void)
 {
     u8 trainerHillMapId;
+    u16 map;
+    bool32 refresh;
 
     FieldClearVBlankHBlankCallbacks();
     StopMapMusic();
@@ -2149,12 +2298,20 @@ void CB2_ContinueSavedGame(void)
         ResetWinStreaks();
 
     LoadSaveblockMapHeader();
+    map = (u8)gSaveBlock1Ptr->location.mapGroup << 8 | (u8)gSaveBlock1Ptr->location.mapNum;
+    refresh = NeedsHouseMapRefresh(map);
     ClearDiveAndHoleWarps();
     trainerHillMapId = GetCurrentTrainerHillMapId();
     if (gMapHeader.mapLayoutId == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR)
         LoadBattlePyramidFloorObjectEventScripts();
     else if (trainerHillMapId != 0 && trainerHillMapId != TRAINER_HILL_ENTRANCE)
         LoadTrainerHillFloorObjectEventScripts();
+    else if (refresh)
+    {
+        // Discard only the obsolete map cache, then use the normal warp to respawn objects.
+        memset(gSaveBlock1Ptr->mapView, 0, sizeof(gSaveBlock1Ptr->mapView));
+        LoadObjEventTemplatesFromHeader();
+    }
     else
         LoadSaveblockObjEventScripts();
 
@@ -2173,6 +2330,7 @@ void CB2_ContinueSavedGame(void)
     UnlockPlayerFieldControls();
     gExitStairsMovementDisabled = TRUE;
     InitMatchCallCounters();
+    SetHouseMapContinueWarp(map, refresh);
     if (UseContinueGameWarp() == TRUE)
     {
         ClearContinueGameWarpStatus();

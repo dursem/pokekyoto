@@ -9,6 +9,7 @@
 #include "field_specials.h"
 #include "fieldmap.h"
 #include "fldeff.h"
+#include "house_building.h"
 #include "malloc.h"
 #include "metatile_behavior.h"
 #include "overworld.h"
@@ -17,10 +18,12 @@
 #include "sound.h"
 #include "sprite.h"
 #include "task.h"
+#include "tilesets.h"
 #include "trig.h"
 #include "constants/abilities.h"
 #include "constants/event_objects.h"
 #include "constants/field_effects.h"
+#include "constants/layouts.h"
 #include "constants/songs.h"
 #include "constants/metatile_labels.h"
 
@@ -39,6 +42,7 @@ extern const u16 gFieldEffectPal_CutGrass[];
 #define CUT_HYPER_AREA CUT_HYPER_SIDE * CUT_HYPER_SIDE
 
 #define CUT_SPRITE_ARRAY_COUNT 8
+#define KYOTO_GENERAL_GRASS_CLUMP 0x002
 
 struct HyperCutterUnk
 {
@@ -52,7 +56,7 @@ static void FieldCallback_CutTree(void);
 static void FieldCallback_CutGrass(void);
 static void StartCutTreeFieldEffect(void);
 static void StartCutGrassFieldEffect(void);
-static void SetCutGrassMetatile(s16, s16);
+static bool8 SetCutGrassMetatile(s16, s16);
 static void SetCutGrassMetatiles(s16, s16);
 static void CutGrassSpriteCallback1(struct Sprite *);
 static void CutGrassSpriteCallback2(struct Sprite *);
@@ -135,7 +139,24 @@ static const struct SpriteTemplate sSpriteTemplate_CutGrass =
     .callback = CutGrassSpriteCallback1,
 };
 
-// code
+// The artist's flower patch uses ordinary decorative metatiles elsewhere in Kyoto.
+static bool32 IsRoute103FibreFlower(s16 x, s16 y)
+{
+    if (gMapHeader.mapLayoutId != LAYOUT_ROUTE103
+     || x < MAP_OFFSET + 1 || x > MAP_OFFSET + 5
+     || y < MAP_OFFSET + 6 || y > MAP_OFFSET + 10)
+        return FALSE;
+
+    switch (MapGridGetMetatileIdAt(x, y))
+    {
+    case 0x2A5: // Top of flower patch
+    case 0x2A6: // Middle
+    case 0x2AD: // Bottom
+        return TRUE;
+    }
+    return FALSE;
+}
+
 bool32 SetUpFieldMove_Cut(void)
 {
     s16 x, y;
@@ -194,7 +215,8 @@ bool32 SetUpFieldMove_Cut(void)
                 {
                     tileBehavior = MapGridGetMetatileBehaviorAt(x, y);
                     if (MetatileBehavior_IsPokeGrass(tileBehavior) == TRUE
-                    || MetatileBehavior_IsAshGrass(tileBehavior) == TRUE)
+                    || MetatileBehavior_IsAshGrass(tileBehavior) == TRUE
+                    || IsRoute103FibreFlower(x, y))
                     {
                         // Standing in front of grass.
                         sHyperCutTiles[6 + (i * 5) + j] = TRUE;
@@ -257,7 +279,8 @@ bool32 SetUpFieldMove_Cut(void)
                         u8 tileArrayId = ((sHyperCutStruct[i].y * 5) + 12) + (sHyperCutStruct[i].x);
                         tileBehavior = MapGridGetMetatileBehaviorAt(x, y);
                         if (MetatileBehavior_IsPokeGrass(tileBehavior) == TRUE
-                        || MetatileBehavior_IsAshGrass(tileBehavior) == TRUE)
+                        || MetatileBehavior_IsAshGrass(tileBehavior) == TRUE
+                        || IsRoute103FibreFlower(x, y))
                         {
                             gFieldCallback2 = FieldCallback_PrepareFadeInFromMenu;
                             gPostMenuFieldCallback = FieldCallback_CutGrass;
@@ -328,7 +351,8 @@ static void StartCutGrassFieldEffect(void)
 bool8 FldEff_CutGrass(void)
 {
     s16 x, y;
-    u8 i = 0;
+    u8 i;
+    bool8 harvested = FALSE;
 
     PlaySE(SE_M_CUT);
     PlayerGetDestCoords(&gPlayerFacingPosition.x, &gPlayerFacingPosition.y);
@@ -342,10 +366,14 @@ bool8 FldEff_CutGrass(void)
             x = xAdd + gPlayerFacingPosition.x;
             y = yAdd + gPlayerFacingPosition.y;
 
-            SetCutGrassMetatile(x, y);
+            if (SetCutGrassMetatile(x, y))
+                harvested = TRUE;
             AllowObjectAtPosTriggerGroundEffects(x, y);
         }
     }
+
+    if (harvested)
+        House_AddMaterial(HOUSE_FIBRE, 1);
 
     SetCutGrassMetatiles(gPlayerFacingPosition.x - sTileCountFromPlayer_X, gPlayerFacingPosition.y - (1 + sTileCountFromPlayer_Y));
     DrawWholeMapView();
@@ -363,10 +391,21 @@ bool8 FldEff_CutGrass(void)
 }
 
 // set map grid metatile depending on x, y
-static void SetCutGrassMetatile(s16 x, s16 y)
+static bool8 SetCutGrassMetatile(s16 x, s16 y)
 {
+    if (IsRoute103FibreFlower(x, y))
+    {
+        MapGridSetMetatileIdAt(x, y, METATILE_General_Grass | PACK_COLLISION(MapGridGetCollisionAt(x, y)));
+        return TRUE;
+    }
     switch (MapGridGetMetatileIdAt(x, y))
     {
+    case KYOTO_GENERAL_GRASS_CLUMP:
+        if (gMapHeader.mapLayout->primaryTileset != &gTileset_General
+         || !MetatileBehavior_IsTallGrass(MapGridGetMetatileBehaviorAt(x, y)))
+            return FALSE;
+        MapGridSetMetatileIdAt(x, y, METATILE_General_Grass);
+        break;
     case METATILE_Fortree_LongGrass_Root:
     case METATILE_General_LongGrass:
     case METATILE_General_TallGrass:
@@ -398,7 +437,10 @@ static void SetCutGrassMetatile(s16 x, s16 y)
     case METATILE_General_TallGrass_TreeUp:
         MapGridSetMetatileIdAt(x, y, METATILE_General_Grass_TreeUp);
         break;
+    default:
+        return FALSE;
     }
+    return TRUE;
 }
 
 enum
@@ -654,4 +696,10 @@ static void StartCutTreeFieldEffect(void)
     PlaySE(SE_M_CUT);
     FieldEffectActiveListRemove(FLDEFF_USE_CUT_ON_TREE);
     ScriptContext_Enable();
+}
+
+void Script_HarvestCutTree(struct ScriptContext *ctx)
+{
+    Script_RequestEffects(SCREFF_V1 | SCREFF_SAVE);
+    House_AddMaterial(HOUSE_WOOD, 1);
 }

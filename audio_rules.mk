@@ -28,6 +28,10 @@ $(CRY_BIN_DIR)/%.bin: $(CRY_SUBDIR)/%.wav
 $(CRY_BIN_DIR)/uncomp_%.bin: $(CRY_SUBDIR)/uncomp_%.aif
 	$(AIF) $< $@
 
+# Keep the Sendai recording looping from its first sample.
+sound/direct_sound_samples/kyoto_littleroot.bin: sound/direct_sound_samples/kyoto_littleroot.wav audio_rules.mk
+	$(WAV2AGB) -b --loop-start 0 $< $@
+
 # Uncompressed sounds
 $(SOUND_BIN_DIR)/%.bin: sound/%.wav
 	$(WAV2AGB) -b $< $@

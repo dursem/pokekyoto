@@ -52,6 +52,18 @@ const struct Tileset gTileset_Petalburg =
     .callback = InitTilesetAnim_Petalburg,
 };
 
+// Custom artwork exclusive to the two player-owned yards.
+const struct Tileset gTileset_HomesteadYard =
+{
+    .isCompressed = FALSE,
+    .isSecondary = TRUE,
+    .tiles = gTilesetTiles_HomesteadYard,
+    .palettes = gTilesetPalettes_HomesteadYard,
+    .metatiles = gMetatiles_HomesteadYard,
+    .metatileAttributes = gMetatileAttributes_HomesteadYard,
+    .callback = NULL,
+};
+
 const struct Tileset gTileset_Rustboro =
 {
     .isCompressed = TRUE,
@@ -544,6 +556,17 @@ const struct Tileset gTileset_GenericBuilding =
     .palettes = gTilesetPalettes_GenericBuilding,
     .metatiles = gMetatiles_GenericBuilding,
     .metatileAttributes = gMetatileAttributes_GenericBuilding,
+    .callback = NULL,
+};
+
+const struct Tileset gTileset_HomesteadInterior =
+{
+    .isCompressed = TRUE,
+    .isSecondary = TRUE,
+    .tiles = gTilesetTiles_HomesteadInterior,
+    .palettes = gTilesetPalettes_HomesteadInterior,
+    .metatiles = gMetatiles_HomesteadInterior,
+    .metatileAttributes = gMetatileAttributes_HomesteadInterior,
     .callback = NULL,
 };
 

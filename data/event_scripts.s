@@ -141,6 +141,12 @@ gStdScripts_End::
 	.include "data/maps/SootopolisCity/scripts.inc"
 	.include "data/maps/EverGrandeCity/scripts.inc"
 	.include "data/maps/LittlerootTown/scripts.inc"
+	.include "data/maps/SendaiHomesteadYard/scripts.inc"
+	.include "data/maps/SendaiHomesteadInterior/scripts.inc"
+	.include "data/maps/SendaiHomesteadUpstairs/scripts.inc"
+	.include "data/maps/Route103_HomesteadDayCare/scripts.inc"
+	.include "data/maps/OldaleHomesteadYard/scripts.inc"
+	.include "data/maps/OldaleHomesteadInterior/scripts.inc"
 	.include "data/maps/OldaleTown/scripts.inc"
 	.include "data/maps/DewfordTown/scripts.inc"
 	.include "data/maps/LavaridgeTown/scripts.inc"
@@ -1744,3 +1750,7 @@ EventScript_PalletTown_PlayersHouse_2F_TurnOnPC::
 
 @ TREE_ENCOUNTER_V1
 	.include "data/scripts/tree_encounter.inc"
+
+#include "constants/house_placement.h"
+	.include "data/scripts/house_workbench.inc"
+	.include "data/scripts/house_farm.inc"

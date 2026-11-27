@@ -68,6 +68,28 @@ const u16 gTilesetPalettes_Petalburg[][16] =
     INCGFX_U16("data/tilesets/secondary/petalburg/palettes/15.pal", ".gbapal"),
 };
 
+const u32 gTilesetTiles_HomesteadYard[] = INCGFX_U32("data/tilesets/secondary/homestead_yard/tiles.png", ".4bpp");
+
+const u16 gTilesetPalettes_HomesteadYard[][16] =
+{
+    INCGFX_U16("data/tilesets/secondary/petalburg/palettes/00.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/petalburg/palettes/01.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/petalburg/palettes/02.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/petalburg/palettes/03.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/petalburg/palettes/04.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/petalburg/palettes/05.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_yard/palettes/06.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_yard/palettes/07.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/petalburg/palettes/08.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/petalburg/palettes/09.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/petalburg/palettes/10.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/petalburg/palettes/11.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/petalburg/palettes/12.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/petalburg/palettes/13.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/petalburg/palettes/14.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/petalburg/palettes/15.pal", ".gbapal"),
+};
+
 const u32 gTilesetTiles_Rustboro[] = INCGFX_U32("data/tilesets/secondary/rustboro/tiles.png", ".4bpp.fastSmol", "-num_tiles 498 -Wnum_tiles");
 
 const u16 gTilesetPalettes_Rustboro[][16] =
@@ -987,6 +1009,28 @@ const u16 gTilesetPalettes_GenericBuilding[][16] =
     INCGFX_U16("data/tilesets/secondary/generic_building/palettes/13.pal", ".gbapal"),
     INCGFX_U16("data/tilesets/secondary/generic_building/palettes/14.pal", ".gbapal"),
     INCGFX_U16("data/tilesets/secondary/generic_building/palettes/15.pal", ".gbapal"),
+};
+
+const u32 gTilesetTiles_HomesteadInterior[] = INCGFX_U32("data/tilesets/secondary/homestead_interior/tiles.png", ".4bpp.fastSmol", "-num_tiles 509 -Wnum_tiles");
+
+const u16 gTilesetPalettes_HomesteadInterior[][16] =
+{
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/00.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/01.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/02.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/03.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/04.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/05.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/06.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/07.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/08.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/09.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/10.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/11.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/12.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/13.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/14.pal", ".gbapal"),
+    INCGFX_U16("data/tilesets/secondary/homestead_interior/palettes/15.pal", ".gbapal"),
 };
 
 const u32 gTilesetTiles_MauvilleGameCorner[] = INCGFX_U32("data/tilesets/secondary/mauville_game_corner/tiles.png", ".4bpp.fastSmol", "-num_tiles 469 -Wnum_tiles");

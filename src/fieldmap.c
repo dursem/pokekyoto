@@ -1,4 +1,7 @@
 #include "global.h"
+#include "house_building.h"
+#include "house_placement.h"
+#include "house_plot.h"
 #include "map_palette.h"
 #include "battle_pyramid.h"
 #include "bg.h"
@@ -53,6 +56,7 @@ static void FillWestConnection(struct MapHeader const *mapHeader, struct MapHead
 static void FillEastConnection(struct MapHeader const *mapHeader, struct MapHeader const *connectedMapHeader, s32 offset);
 static void InitBackupMapLayoutConnections(const struct MapHeader *mapHeader);
 static void LoadSavedMapView(void);
+static void ClearSavedMapView(void);
 static bool8 SkipCopyingMetatileFromSavedMap(u16 *mapBlock, u16 mapWidth, u8 yMode);
 static const struct MapConnection *GetIncomingConnection(enum Connection direction, s32 x, s32 y);
 static bool8 IsPosInIncomingConnectingMap(enum Connection direction, s32 x, s32 y, const struct MapConnection *connection);
@@ -145,6 +149,7 @@ void InitMap(void)
     InitMapLayoutData(&gMapHeader);
     SetOccupiedSecretBaseEntranceMetatiles(gMapHeader.events);
     RunOnLoadMapScript();
+    HousePlacement_OnMapLoad();
 }
 
 void InitMapFromSavedGame(void)
@@ -154,6 +159,8 @@ void InitMapFromSavedGame(void)
     SetOccupiedSecretBaseEntranceMetatiles(gMapHeader.events);
     LoadSavedMapView();
     RunOnLoadMapScript();
+    HousePlacement_OnMapLoad();
+    HousePlot_CheckContinuePosition();
     UpdateTVScreensOnMap(gBackupMapLayout.width, gBackupMapLayout.height);
 }
 
@@ -171,7 +178,11 @@ void InitTrainerHillMap(void)
 
 static void InitMapLayoutData(const struct MapHeader *mapHeader)
 {
-    const struct MapLayout *mapLayout = mapHeader->mapLayout;
+    const struct MapLayout *mapLayout;
+    // A view saved in the smaller room can include its old outside border.
+    if (HousePlot_SelectInteriorLayout())
+        ClearSavedMapView();
+    mapLayout = mapHeader->mapLayout;
     CpuFastFill16(MAPGRID_UNDEFINED, sBackupMapData, sizeof(sBackupMapData));
 
     gBackupMapLayout.map = sBackupMapData;
@@ -254,6 +265,10 @@ static void FillConnection(s32 x, s32 y, const struct MapHeader *connectedMapHea
         dest += gBackupMapLayout.width;
         src += mapWidth;
     }
+
+    // Connected maps draw these tiles before the player crosses the border.
+    if (connectedMapHeader->mapLayoutId == LAYOUT_ROUTE103)
+        HousePlot_DrawRouteConnection(x, y, x2, y2, width, height);
 }
 
 static void FillSouthConnection(const struct MapHeader *mapHeader, const struct MapHeader *connectedMapHeader, s32 offset)
@@ -448,6 +463,14 @@ u32 MapGridGetMetatileAttributeAt(s16 x, s16 y, u8 attributeType)
 
 u32 MapGridGetMetatileBehaviorAt(s32 x, s32 y)
 {
+    // Both buildings are permanent scenery. Their individual purchases open their doors.
+    if (gMapHeader.mapLayoutId == LAYOUT_ROUTE103)
+    {
+        if (x == MAP_OFFSET + HOUSE_ROUTE_DOOR_X && y == MAP_OFFSET + HOUSE_ROUTE_DOOR_Y)
+            return House_GetStage(0) ? MB_ANIMATED_DOOR : MB_NORMAL;
+        if (x == MAP_OFFSET + HOUSE_DAY_CARE_DOOR_X && y == MAP_OFFSET + HOUSE_DAY_CARE_DOOR_Y)
+            return HouseDayCare_IsBuilt() ? MB_ANIMATED_DOOR : MB_NORMAL;
+    }
     return MapGridGetMetatileAttributeAt(x, y, METATILE_ATTRIBUTE_BEHAVIOR);
 }
 
@@ -579,6 +602,16 @@ static void ClearSavedMapView(void)
     CpuFill16(0, gSaveBlock1Ptr->mapView, sizeof(gSaveBlock1Ptr->mapView));
 }
 
+static bool32 IsRoute103ConnectionCell(s32 x, s32 y)
+{
+    if (x >= MAP_OFFSET && x < MAP_OFFSET + gMapHeader.mapLayout->width
+     && y >= MAP_OFFSET && y < MAP_OFFSET + gMapHeader.mapLayout->height)
+        return FALSE;
+    const struct MapConnection *connection = GetMapConnectionAtPos(x, y);
+    return connection != NULL && connection->mapGroup == MAP_GROUP(MAP_ROUTE103)
+                              && connection->mapNum == MAP_NUM(MAP_ROUTE103);
+}
+
 static void LoadSavedMapView(void)
 {
     u8 yMode;
@@ -610,7 +643,10 @@ static void LoadSavedMapView(void)
 
         for (j = x; j < x + MAP_OFFSET_W; j++)
         {
-            if (!SkipCopyingMetatileFromSavedMap(&sBackupMapData[j + width * i], width, yMode))
+            // Keep the freshly rendered estate on the neighboring side of a
+            // connection. Old snapshots can contain the former nursery or roof.
+            if (!IsRoute103ConnectionCell(j, i)
+             && !SkipCopyingMetatileFromSavedMap(&sBackupMapData[j + width * i], width, yMode))
                 sBackupMapData[j + width * i] = *mapView;
             mapView++;
         }

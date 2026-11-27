@@ -1,4 +1,5 @@
 #include "global.h"
+#include "house_placement.h"
 #include "tree_encounter.h"
 #include "battle_setup.h"
 #include "bike.h"
@@ -177,6 +178,9 @@ int ProcessPlayerFieldInput(struct FieldInput *input)
         return TRUE;
 
     if (TryRunOnFrameMapScript() == TRUE)
+        return TRUE;
+
+    if ((input->pressedAButton || input->pressedBButton) && HousePlacement_HandleInput(input))
         return TRUE;
 
     if (input->pressedBButton && TrySetupDiveEmergeScript() == TRUE)

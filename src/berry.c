@@ -5,6 +5,7 @@
 #include "event_scripts.h"
 #include "field_control_avatar.h"
 #include "fieldmap.h"
+#include "house_building.h"
 #include "item.h"
 #include "item_menu.h"
 #include "main.h"
@@ -2417,9 +2418,15 @@ bool32 ObjectEventInteractionWaterBerryTree(void)
     return TRUE;
 }
 
+static bool32 IsUsableBerryTreeFacingPlayer(void)
+{
+    const u8 *script = GetObjectEventScriptPointerPlayerFacing();
+    return script == BerryTreeScript || (script == HouseFarm_EventScript_Bed && HouseFarm_GetStatus() == 2);
+}
+
 bool8 IsPlayerFacingEmptyBerryTreePatch(void)
 {
-    if (GetObjectEventScriptPointerPlayerFacing() == BerryTreeScript
+    if (IsUsableBerryTreeFacingPlayer()
      && GetStageByBerryTreeId(GetObjectEventBerryTreeId(gSelectedObjectEvent)) == BERRY_STAGE_NO_BERRY)
         return TRUE;
     else
@@ -2428,7 +2435,7 @@ bool8 IsPlayerFacingEmptyBerryTreePatch(void)
 
 bool8 TryToWaterBerryTree(void)
 {
-    if (GetObjectEventScriptPointerPlayerFacing() != BerryTreeScript)
+    if (!IsUsableBerryTreeFacingPlayer())
         return FALSE;
     else
         return ObjectEventInteractionWaterBerryTree();

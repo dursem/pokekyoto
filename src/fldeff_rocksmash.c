@@ -6,6 +6,7 @@
 #include "field_effect.h"
 #include "field_player_avatar.h"
 #include "fldeff.h"
+#include "house_building.h"
 #include "item_use.h"
 #include "overworld.h"
 #include "party_menu.h"
@@ -164,4 +165,10 @@ static void FieldMove_RockSmash(void)
     PlaySE(SE_M_ROCK_THROW);
     FieldEffectActiveListRemove(FLDEFF_USE_ROCK_SMASH);
     ScriptContext_Enable();
+}
+
+void Script_HarvestSmashedRock(struct ScriptContext *ctx)
+{
+    Script_RequestEffects(SCREFF_V1 | SCREFF_SAVE);
+    House_AddMaterial(HOUSE_STONE, 1);
 }

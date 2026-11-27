@@ -26,6 +26,7 @@
 #include "constants/items.h"
 #include "constants/moves.h"
 #include "config/save.h"
+#include "house_building.h"
 
 // Prevent cross-jump optimization.
 #define BLOCK_CROSS_JUMP asm("");
@@ -274,6 +275,7 @@ struct SaveBlock3
     u32 npcFollowerSaveMagic;
     struct NPCFollower NPCfollower;
 #endif
+    struct HouseBuildingSave houseBuilding;
 }; /* max size 1624 bytes */
 
 #define NPC_FOLLOWER_SAVE_MAGIC 0x3146504B // Kyoto follower save format 1.

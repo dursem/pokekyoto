@@ -2,6 +2,11 @@
 #include "pokemon.h"
 #include "battle.h"
 #include "daycare.h"
+#include "event_object_movement.h"
+#include "fieldmap.h"
+#include "house_building.h"
+#include "constants/maps.h"
+#include "constants/map_event_ids.h"
 #include "string_util.h"
 #include "caps.h"
 #include "mail.h"
@@ -602,6 +607,69 @@ u32 GetChildNature(struct DayCare *daycare)
     return GetNatureFromPersonality(GetBoxMonData(&daycare->mons[slot].mon, MON_DATA_PERSONALITY));
 }
 
+static void Task_ReturnAttendantAfterTalk(u8 taskId)
+{
+    if (ArePlayerFieldControlsLocked())
+        return;
+    DestroyTask(taskId);
+    HouseDayCare_UpdateAttendant();
+}
+
+static void Task_FinishAttendantStep(u8 taskId)
+{
+    u8 objectId;
+    if (TryGetObjectEventIdByLocalIdAndMap(LOCALID_ROUTE103_DAY_CARE_MAN, MAP_NUM(MAP_ROUTE103), MAP_GROUP(MAP_ROUTE103), &objectId)
+     || ObjectEventClearHeldMovementIfFinished(&gObjectEvents[objectId]))
+        DestroyTask(taskId);
+}
+
+void HouseDayCare_UpdateAttendant(void)
+{
+    const u8 id = LOCALID_ROUTE103_DAY_CARE_MAN;
+    struct ObjectEventTemplate *saved;
+    const struct ObjectEventTemplate *home;
+    struct ObjectEvent *actor;
+    s16 x, y;
+    u8 objectId;
+
+    if (gSaveBlock1Ptr->location.mapGroup != MAP_GROUP(MAP_ROUTE103)
+     || gSaveBlock1Ptr->location.mapNum != MAP_NUM(MAP_ROUTE103))
+        return;
+    if (!HouseDayCare_IsBuilt())
+    {
+        FlagSet(FLAG_HIDE_ROUTE103_DAY_CARE_MAN);
+        return;
+    }
+    FlagClear(FLAG_HIDE_ROUTE103_DAY_CARE_MAN);
+    home = &gMapHeader.events->objectEvents[id - 1];
+    saved = &gSaveBlock1Ptr->objectEventTemplates[id - 1];
+    if (saved->localId != id || saved->flagId != FLAG_HIDE_ROUTE103_DAY_CARE_MAN)
+        return;
+    x = home->x;
+    y = home->y + (FlagGet(FLAG_PENDING_DAYCARE_EGG) ? 1 : 0);
+    // Keep the other spot free for the player when an Egg becomes ready
+    // on the very step that would otherwise put both characters there.
+    if (gSaveBlock1Ptr->pos.x == x && gSaveBlock1Ptr->pos.y == y)
+        y = home->y + (y == home->y);
+    saved->x = x;
+    saved->y = y;
+    if (TryGetObjectEventIdByLocalIdAndMap(id, MAP_NUM(MAP_ROUTE103), MAP_GROUP(MAP_ROUTE103), &objectId))
+        return;
+    actor = &gObjectEvents[objectId];
+    if (actor->currentCoords.y == y + MAP_OFFSET || FuncIsActiveTask(Task_FinishAttendantStep))
+        return;
+    if (actor->currentCoords.x != x + MAP_OFFSET || abs(actor->currentCoords.y - (y + MAP_OFFSET)) != 1)
+    {
+        TryMoveObjectEventToMapCoords(id, MAP_NUM(MAP_ROUTE103), MAP_GROUP(MAP_ROUTE103), x, y);
+        return;
+    }
+    if (!ObjectEventSetHeldMovement(actor, GetWalkNormalMovementAction(actor->currentCoords.y < y + MAP_OFFSET ? DIR_SOUTH : DIR_NORTH)))
+    {
+        actor->initialCoords.y = y + MAP_OFFSET;
+        CreateTask(Task_FinishAttendantStep, 1);
+    }
+}
+
 static void _TriggerPendingDaycareEgg(struct DayCare *daycare)
 {
     FlagSet(FLAG_PENDING_DAYCARE_EGG);
@@ -887,6 +955,10 @@ static void BuildEggMoveset(struct Pokemon *egg, struct BoxPokemon *father, stru
 static void RemoveEggFromDayCare(struct DayCare *daycare)
 {
     FlagClear(FLAG_PENDING_DAYCARE_EGG);
+    if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_ROUTE103)
+     && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_ROUTE103)
+     && !FuncIsActiveTask(Task_ReturnAttendantAfterTalk))
+        CreateTask(Task_ReturnAttendantAfterTalk, 1);
     daycare->stepCounter = 0;
 }
 
@@ -1097,6 +1169,7 @@ void IncrementDaycareSteps(void)
 #endif
 
     _IncrementDaycareSteps(&gSaveBlock1Ptr->daycare);
+    HouseDayCare_UpdateAttendant();
 }
 
 static inline u32 GetEggCycleLength(void)

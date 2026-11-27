@@ -58,6 +58,7 @@ extern const u8 EventSnippet_EndTrainerBattle[];
 extern const u8 EventSnippet_NotEnoughMonsForDoubleBattle[];
 
 extern const u8 BerryTreeScript[];
+extern const u8 HouseFarm_EventScript_Bed[];
 
 extern const u8 gTVBravoTrainerText00[];
 extern const u8 gTVBravoTrainerText01[];

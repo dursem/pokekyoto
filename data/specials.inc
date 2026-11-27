@@ -638,3 +638,22 @@ gSpecials::
 	def_special UpdateTrainerCardPhotoIcons
 	def_special StickerManGetBragFlags
 	def_special CheckAddCoins
+	def_special HouseWorkbench_GetStage
+	def_special HouseWorkbench_ChangeStage
+	def_special HouseWorkbench_BufferSupplies
+	def_special HouseWorkbench_CatalogEntry
+	def_special HouseWorkbench_BufferRecipe
+	def_special HouseWorkbench_Craft
+	def_special HouseWorkbench_StartEditor
+	def_special HouseWorkbench_CheckCrop
+	def_special HouseWorkbench_Plant
+	def_special HouseWorkbench_Harvest
+	def_special HouseWorkbench_NextSeed
+	def_special HouseFarm_GetStatus
+	def_special HouseFarm_TryOpen
+	def_special HousePlot_ShowFarm
+	def_special HousePlot_GetProperty
+	def_special HousePreview_Open, waitstate=1
+	def_special HouseDayCare_GetStatus
+	def_special HouseDayCare_TryBuild
+	def_special HousePreview_OpenDayCare, waitstate=1

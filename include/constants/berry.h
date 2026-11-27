@@ -148,6 +148,26 @@ enum __attribute__((__packed__)) Flavor
 #define BERRY_TREE_LITTLEROOT_SOUTH_ORAN  92
 #define BERRY_TREE_LITTLEROOT_SOUTH_PECHA 93
 
+// One native berry tree per house plot, independent of its position in the yard.
+#define BERRY_TREE_HOUSE_FIRST 94
+#define BERRY_TREE_HOUSE_LAST  96
+
+// Independently grown plants in the twelve permanent beds of Route 103.
+#define BERRY_TREE_HOUSE_FARM_01 97
+#define BERRY_TREE_HOUSE_FARM_02 98
+#define BERRY_TREE_HOUSE_FARM_03 99
+#define BERRY_TREE_HOUSE_FARM_04 100
+#define BERRY_TREE_HOUSE_FARM_05 101
+#define BERRY_TREE_HOUSE_FARM_06 102
+#define BERRY_TREE_HOUSE_FARM_07 103
+#define BERRY_TREE_HOUSE_FARM_08 104
+#define BERRY_TREE_HOUSE_FARM_09 105
+#define BERRY_TREE_HOUSE_FARM_10 106
+#define BERRY_TREE_HOUSE_FARM_11 107
+#define BERRY_TREE_HOUSE_FARM_12 108
+#define BERRY_TREE_HOUSE_FARM_FIRST BERRY_TREE_HOUSE_FARM_01
+#define BERRY_TREE_HOUSE_FARM_LAST  BERRY_TREE_HOUSE_FARM_12
+
 // Remainder are unused
 
 #define BERRY_TREES_COUNT 128

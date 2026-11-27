@@ -339,6 +339,13 @@ static const struct MapPaletteNightLight sNightLights[] =
     {&gTileset_General,   0, 15, RGB2GBA(255, 197, 74)}, // #FFC54A
     {&gTileset_Petalburg, 8, 12, RGB2GBA(255, 197, 74)}, // #FFC54A
     {&gTileset_Petalburg, 8, 13, RGB2GBA(255, 226, 95)}, // #FFE25F
+    // Only the turquoise Day Care door glass emits light after dark.
+    {&gTileset_Petalburg, 13, 13, RGB2GBA(255, 197, 74)},
+    {&gTileset_Petalburg, 13, 14, RGB2GBA(255, 226, 95)},
+    // The two housing upgrades use the same glass colors as the starter
+    // house (General 15 and 11), remapped to their private facade palette.
+    {&gTileset_Petalburg, 11, 2, RGB2GBA(255, 197, 74)},
+    {&gTileset_Petalburg, 11, 9, RGB2GBA(255, 226, 95)},
     // Palette 14 copies Petalburg 10 for the upper garage facade and ticket screen.
     // The lower glass balustrade stays on palette 10 and does not emit light.
     {&gTileset_Petalburg, 14, 10, RGB2GBA(255, 197, 74)}, // #FFC54A

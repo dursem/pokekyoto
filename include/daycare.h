@@ -28,6 +28,7 @@ bool8 ShouldEggHatch(void);
 enum Species GetSelectedMonNicknameAndSpecies(void);
 void GetDaycareMonNicknames(void);
 u8 GetDaycareState(void);
+void HouseDayCare_UpdateAttendant(void);
 u8 GetDaycareCompatibilityScore(struct DayCare *daycare);
 void SetDaycareCompatibilityString(void);
 bool8 NameHasGenderSymbol(const u8 *name, u8 genderRatio);

@@ -9334,6 +9334,72 @@
       "border_filepath": "data/layouts/TileCacheTest/border.bin",
       "blockdata_filepath": "data/layouts/TileCacheTest/map.bin",
       "layout_version": "emerald"
+    },
+    {
+      "id": "LAYOUT_HOMESTEAD_YARD",
+      "name": "HomesteadYard_Layout",
+      "width": 23,
+      "height": 19,
+      "primary_tileset": "gTileset_General",
+      "secondary_tileset": "gTileset_HomesteadYard",
+      "border_filepath": "data/layouts/HomesteadYard/border.bin",
+      "blockdata_filepath": "data/layouts/HomesteadYard/map.bin",
+      "layout_version": "emerald"
+    },
+    {
+      "id": "LAYOUT_HOMESTEAD_INTERIOR",
+      "name": "HomesteadInterior_Layout",
+      "width": 14,
+      "height": 10,
+      "primary_tileset": "gTileset_Building",
+      "secondary_tileset": "gTileset_HomesteadInterior",
+      "border_filepath": "data/layouts/HomesteadInterior/border.bin",
+      "blockdata_filepath": "data/layouts/HomesteadInterior/map.bin",
+      "layout_version": "emerald"
+    },
+    {
+      "id": "LAYOUT_SENDAI_HOMESTEAD_INTERIOR_STAGE_2",
+      "name": "SendaiHomesteadInteriorStage2_Layout",
+      "width": 22,
+      "height": 10,
+      "primary_tileset": "gTileset_Building",
+      "secondary_tileset": "gTileset_HomesteadInterior",
+      "border_filepath": "data/layouts/HomesteadInterior/border.bin",
+      "blockdata_filepath": "data/layouts/SendaiHomesteadInteriorStage2/map.bin",
+      "layout_version": "emerald"
+    },
+    {
+      "id": "LAYOUT_SENDAI_HOMESTEAD_INTERIOR_STAGE_3",
+      "name": "SendaiHomesteadInteriorStage3_Layout",
+      "width": 30,
+      "height": 10,
+      "primary_tileset": "gTileset_Building",
+      "secondary_tileset": "gTileset_HomesteadInterior",
+      "border_filepath": "data/layouts/HomesteadInterior/border.bin",
+      "blockdata_filepath": "data/layouts/SendaiHomesteadInteriorStage3/map.bin",
+      "layout_version": "emerald"
+    },
+    {
+      "id": "LAYOUT_SENDAI_HOMESTEAD_INTERIOR_STAGE_1",
+      "name": "SendaiHomesteadInteriorStage1_Layout",
+      "width": 14,
+      "height": 10,
+      "primary_tileset": "gTileset_Building",
+      "secondary_tileset": "gTileset_HomesteadInterior",
+      "border_filepath": "data/layouts/HomesteadInterior/border.bin",
+      "blockdata_filepath": "data/layouts/SendaiHomesteadInteriorStage1/map.bin",
+      "layout_version": "emerald"
+    },
+    {
+      "id": "LAYOUT_SENDAI_HOMESTEAD_UPSTAIRS",
+      "name": "SendaiHomesteadUpstairs_Layout",
+      "width": 14,
+      "height": 10,
+      "primary_tileset": "gTileset_Building",
+      "secondary_tileset": "gTileset_HomesteadInterior",
+      "border_filepath": "data/layouts/HomesteadInterior/border.bin",
+      "blockdata_filepath": "data/layouts/SendaiHomesteadUpstairs/map.bin",
+      "layout_version": "emerald"
     }
   ]
 }
