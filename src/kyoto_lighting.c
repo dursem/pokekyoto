@@ -126,7 +126,7 @@ static u16 LitColor(u16 source, u16 daylight, u32 amount)
                MixChannel((source >> 10) & 31, b, amount));
 }
 
-static void LightActor(u32 objectId, const struct LampPosition *lamps, u32 count)
+static void LightActor(u32 objectId, const struct LampPosition *lamps, u32 count, u32 oamCount)
 {
     struct ObjectEvent *object = &gObjectEvents[objectId];
     struct ActorLight *state = &sActorLights[objectId];
@@ -172,7 +172,7 @@ static void LightActor(u32 objectId, const struct LampPosition *lamps, u32 count
         gPlttBufferFaded[OBJ_PLTT_ID(slot) + i] = color;
     }
     tileCount = GetObjectEventGraphicsInfo(object->graphicsId)->size / TILE_SIZE_4BPP;
-    for (u32 i = 0; i < 128; i++)
+    for (u32 i = 0; i < oamCount; i++)
     {
         struct OamData *oam = &gMain.oamBuffer[i];
         s32 dx, dy;
@@ -194,11 +194,18 @@ void KyotoLight_Prepare(void)
 {
     struct LampPosition lamps[MAX_LOCAL_LIGHTS];
     u32 count = 0;
+    u32 oamCount = ARRAY_COUNT(gMain.oamBuffer);
     if (gMain.callback2 != CB2_Overworld)
     {
         KyotoLight_Reset();
         return;
     }
+    // The unused OAM tail is hidden at y=160. Find its boundary once rather
+    // than scanning it again for every lamp and illuminated actor. Inspect
+    // the actual buffer so direct OAM writers (for example the wireless
+    // indicator at index 125) are included whenever they are visible.
+    while (oamCount && gMain.oamBuffer[oamCount - 1].y == DISPLAY_HEIGHT)
+        oamCount--;
     if (gTimeOfDay == TIME_NIGHT)
         KyotoLamp_BeginFrame();
     if (gTimeOfDay == TIME_NIGHT)
@@ -208,7 +215,7 @@ void KyotoLight_Prepare(void)
             if (sprite->inUse && !sprite->invisible && sprite->callback == UpdateLightSprite
              && sprite->data[5] == LIGHT_TYPE_BALL)
             {
-                KyotoLamp_Prepare(sprite, count);
+                KyotoLamp_Prepare(sprite, count, oamCount);
                 lamps[count].x = sprite->x + sprite->x2 + gSpriteCoordOffsetX;
                 lamps[count].y = sprite->y + sprite->y2 + gSpriteCoordOffsetY;
                 count++;
@@ -218,8 +225,8 @@ void KyotoLight_Prepare(void)
     // Reserve the player's copy first if a very crowded map is palette-bound.
     for (u32 i = 0; i < OBJECT_EVENTS_COUNT; i++)
         if (gObjectEvents[i].isPlayer)
-            LightActor(i, lamps, count);
+            LightActor(i, lamps, count, oamCount);
     for (u32 i = 0; i < OBJECT_EVENTS_COUNT; i++)
         if (!gObjectEvents[i].isPlayer)
-            LightActor(i, lamps, count);
+            LightActor(i, lamps, count, oamCount);
 }

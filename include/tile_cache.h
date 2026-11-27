@@ -79,6 +79,9 @@ bool32 TileCache_TakeRedrawRequest(void);
 const u8 *TileCache_GetMetatileExt(const struct Tileset *tileset, u32 metatile);
 void TileCache_WriteCell(u16 *cell, u16 tile, u32 ext);
 void TileCache_WriteCellPhysical(u16 *cell, u16 tile);
+// Write the twelve cells of one overworld metatile, checking release epochs once.
+// Door frames use eight physical cells and clear the middle background layer.
+void TileCache_WriteMetatile(u32 offset, const u16 *tiles, const u8 *ext, bool32 isDoor);
 u16 TileCache_Resolve(u16 tile, u32 ext);
 bool32 TileCache_AllowsAnimDest(u32 firstSlot, u32 numSlots);
 void TileCache_TransferAnimatedTile(const struct Tileset *tileset, u32 local, const u32 *src);

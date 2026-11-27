@@ -100,6 +100,8 @@ bool32 HousePlot_SelectInteriorLayout(void)
 // Every outdoor save version uses the original 4 rows of 15 decorating cells.
 // Map those stable coordinates to clear turf beside the bench, house and fields
 // and along the south meadow. The painted fields, paths and door stay usable.
+// Keep the saved-cell order: slots covered by the newer lamps, paths and
+// hedges move to clear grass above and between the berry plots.
 struct GrassStrip
 {
     u8 x, y, count, spacing;
@@ -108,9 +110,11 @@ struct GrassStrip
 static const struct GrassStrip sRouteGrass[] =
 {
     {3, 12, 2, 2},
-    {11, 11, 3, 1}, {11, 13, 6, 1},
+    {16, 5, 2, 2}, {13, 11, 1, 1},
+    {20, 5, 2, 2}, {13, 13, 4, 1},
     {17, 5, 8, 2},
-    {3, 18, 29, 1}, {3, 19, 12, 2},
+    {3, 18, 29, 1},
+    {24, 5, 5, 2}, {16, 8, 7, 2},
 };
 
 static const u8 sSavedYardStarts[] = {2, 10, 16};
@@ -304,6 +308,15 @@ static void DrawFacade(const struct HousePlotMaps *plot, u8 stage, const struct 
 
     if (stage == 0 || stage > HOUSE_MAX_STAGE)
         stage = 1;
+
+    if (isRoute)
+    {
+        // Refresh terrain retained by older saved map views, including the
+        // obsolete lawn barrier. Keep the authored northern tile's collision
+        // before the stage-three roof is applied over that cell.
+        SetWindowMetatile(window, 4, 5, layout->map[5 * layout->width + 4], TRUE);
+        SetWindowMetatile(window, 28, 12, layout->map[12 * layout->width + 28], TRUE);
+    }
 
     left = DoorX(plot, stage) - DoorColumn(stage);
     for (row = 0; row < HOUSE_HEIGHT; row++)

@@ -2792,6 +2792,9 @@ static void SpawnLightSprite(s16 x, s16 y, s16 camX, s16 camY, u32 lightType)
     sprite->sLightType = lightType;
     sprite->sLightXPos = x;
     sprite->sLightYPos = y;
+    // Camera updates can spawn a lamp after this frame's sprite callbacks.
+    // Set its day/night visibility before its first OAM entry is drawn.
+    sprite->invisible = (gTimeOfDay != TIME_NIGHT);
     sprite->affineAnims = gDummySpriteAffineAnimTable;
     sprite->affineAnimBeginning = TRUE;
     sprite->coordOffsetEnabled = TRUE;
@@ -2824,6 +2827,65 @@ static void SpawnLightSprite(s16 x, s16 y, s16 camX, s16 camY, u32 lightType)
 #undef sLightXPos
 #undef sLightYPos
 
+static void TrySpawnConnectedLightSprites(s16 camX, s16 camY)
+{
+    const struct MapConnections *connections = gMapHeader.connections;
+    s16 left = gSaveBlock1Ptr->pos.x - 2;
+    s16 right = gSaveBlock1Ptr->pos.x + MAP_OFFSET_W + 2;
+    s16 top = gSaveBlock1Ptr->pos.y;
+    s16 bottom = gSaveBlock1Ptr->pos.y + MAP_OFFSET_H + 2;
+
+    if (connections == NULL)
+        return;
+    for (u32 i = 0; i < connections->count; i++)
+    {
+        const struct MapConnection *connection = &connections->connections[i];
+        const struct MapHeader *map = Overworld_GetMapHeaderByGroupAndId(connection->mapGroup, connection->mapNum);
+        s32 dx = 0, dy = 0;
+
+        if (map->events == NULL)
+            continue;
+        // Use the same origins as the connected terrain strips. Lamps can be
+        // visible on that terrain before the player changes the active map.
+        switch (connection->direction)
+        {
+        case CONNECTION_NORTH:
+            dx = connection->offset;
+            dy = -(s32)map->mapLayout->height;
+            break;
+        case CONNECTION_SOUTH:
+            dx = connection->offset;
+            dy = gMapHeader.mapLayout->height;
+            break;
+        case CONNECTION_WEST:
+            dx = -(s32)map->mapLayout->width;
+            dy = connection->offset;
+            break;
+        case CONNECTION_EAST:
+            dx = gMapHeader.mapLayout->width;
+            dy = connection->offset;
+            break;
+        default:
+            continue;
+        }
+        // Most steps are far from a connection. Skip its event list entirely
+        // when none of the neighboring map can enter the lamp view window.
+        if (dx + MAP_OFFSET > right || dx + MAP_OFFSET + map->mapLayout->width <= left
+         || dy + MAP_OFFSET > bottom || dy + MAP_OFFSET + map->mapLayout->height <= top)
+            continue;
+        for (u32 j = 0; j < map->events->objectEventCount; j++)
+        {
+            const struct ObjectEventTemplate *template = &map->events->objectEvents[j];
+            s32 x = template->x + MAP_OFFSET + dx;
+            s32 y = template->y + MAP_OFFSET + dy;
+            if (template->graphicsId == OBJ_EVENT_GFX_LIGHT_SPRITE
+             && x >= left && x <= right && y >= top && y <= bottom
+             && !FlagGet(template->flagId))
+                SpawnLightSprite(x, y, camX, camY, template->trainerRange_berryTreeId);
+        }
+    }
+}
+
 void TrySpawnLightSprites(s16 camX, s16 camY)
 {
     u32 i;
@@ -2832,6 +2894,7 @@ void TrySpawnLightSprites(s16 camX, s16 camY)
     s16 right = gSaveBlock1Ptr->pos.x + MAP_OFFSET_W + 2;
     s16 top = gSaveBlock1Ptr->pos.y;
     s16 bottom = gSaveBlock1Ptr->pos.y + MAP_OFFSET_H + 2;
+    TrySpawnConnectedLightSprites(camX, camY);
     if (gMapHeader.events == NULL)
         return;
 
@@ -2889,6 +2952,7 @@ void TrySpawnObjectEvents(s16 cameraX, s16 cameraY)
             }
         }
     }
+    TrySpawnConnectedLightSprites(cameraX, cameraY);
 }
 
 void RemoveObjectEventsOutsideView(void)
@@ -3433,6 +3497,18 @@ void UpdateObjectEventCoordsForCameraUpdate(void)
                 gObjectEvents[i].currentCoords.y -= dy;
                 gObjectEvents[i].previousCoords.x -= dx;
                 gObjectEvents[i].previousCoords.y -= dy;
+            }
+        }
+        // Light sprites have map coordinates of their own, outside the normal
+        // object-event array. Rebase them with the actors so the next callback
+        // neither despawns a visible glow nor respawns it at the same lamp.
+        for (i = 0; i < MAX_SPRITES; i++)
+        {
+            struct Sprite *sprite = &gSprites[i];
+            if (sprite->inUse && sprite->callback == UpdateLightSprite)
+            {
+                sprite->data[6] -= dx;
+                sprite->data[7] -= dy;
             }
         }
     }

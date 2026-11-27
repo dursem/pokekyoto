@@ -46,7 +46,7 @@ static bool32 UsesUnlitGlassPalette(const struct MapLayout *layout)
 #endif
 }
 
-static u32 GetTilePalette(u16 tile, u32 ext, u32 logical)
+static u32 GetUnlitGlassPalette(u16 tile, u32 ext)
 {
     u32 virtualTile = (tile & TILEMAP_TILE_NUM_MASK)
                    | (((ext & METATILE_EXT_TILE_HIGH_MASK) >> METATILE_EXT_TILE_HIGH_SHIFT) << 10);
@@ -55,10 +55,9 @@ static u32 GetTilePalette(u16 tile, u32 ext, u32 logical)
     // Local primary tiles 896..951 occupy virtual IDs 1408..1463. Ignore the
     // architecture in the right half of those rows, and keep all window tiles
     // on palette 0. Flip flags do not change the underlying tile identity.
-    if (logical == 0 && UsesUnlitGlassPalette(sState->layout)
-     && virtualTile >= 1408 && virtualTile < 1472 && (virtualTile - 1408) % 16 < 8)
+    if (virtualTile >= 1408 && virtualTile < 1472 && (virtualTile - 1408) % 16 < 8)
         return MAP_PALETTE_UNLIT_GLASS;
-    return logical;
+    return 0;
 }
 
 #define REQUIRE_PALETTE(condition, ...) do { \
@@ -234,52 +233,56 @@ const u8 *MapPalettesGetReferences(const struct Tileset *tileset, u32 metatile)
     return sState->extension->references + metatile * NUM_TILES_PER_METATILE;
 }
 
-static void SetReference(u32 layer, u32 cell, u32 logical)
-{
-    REQUIRE_PALETTE(cell < MAP_PALETTE_CELLS && logical < MAP_PALETTES_COUNT,
-                    "Invalid map palette reference %u at %u", logical, cell);
-    u32 old = sState->references[layer][cell];
-    if (old != logical)
-    {
-        if (old != MAP_PALETTE_NONE)
-            sState->useCounts[old]--;
-        sState->useCounts[logical]++;
-        sState->references[layer][cell] = logical;
-    }
-    u16 *tilemap = GetTilemap(layer);
-    u32 bank = sState->banks[logical];
-    if (tilemap)
-        tilemap[cell] = (tilemap[cell] & 0xFFF) | ((bank == MAP_PALETTE_NONE ? 0 : bank) << 12);
-}
-
 void MapPalettesSetMetatile(u32 offset, u32 layerType, const u16 *tiles, const u8 *ext, const u8 *references)
 {
     static const u8 offsets[] = {0, 1, 32, 33};
-    if (!sState)
+    struct MapPaletteState *state = sState;
+    bool32 unlitGlass;
+
+    if (!state)
         return;
+    REQUIRE_PALETTE(offset < MAP_PALETTE_CELLS - 33,
+                    "Invalid map palette metatile at %u", offset);
+    unlitGlass = layerType != 0xFF && UsesUnlitGlassPalette(state->layout);
+
     for (u32 layer = 0; layer < 3; layer++)
     {
+        u8 *cells = state->references[layer] + offset;
+        u16 *tilemap = GetTilemap(layer);
+        u32 sourceBase = (2 - layer) * 4;
+        if (tilemap)
+            tilemap += offset;
+        if (layerType == 0xFF)
+            sourceBase = layer == 0 ? 4 : 0;
+
         for (u32 tile = 0; tile < 4; tile++)
         {
-            u32 source = (2 - layer) * 4 + tile;
-            u32 logical;
-            if (layerType == 0xFF)
-            {
-                if (layer == 1)
-                {
-                    SetReference(layer, offset + offsets[tile], 0);
-                    continue;
-                }
-                source = (layer == 0 ? 4 : 0) + tile;
-            }
-            logical = references ? references[source] : tiles[source] >> 12;
+            u32 cell = offsets[tile];
+            u32 source = sourceBase + tile;
+            u32 logical = layerType == 0xFF && layer == 1 ? 0
+                        : references ? references[source] : tiles[source] >> 12;
+            u32 old = cells[cell];
+
             // Door frames contain physical VRAM slots, not tileset tile IDs.
-            if (layerType != 0xFF)
-                logical = GetTilePalette(tiles[source], ext ? ext[source] : 0, logical);
-            SetReference(layer, offset + offsets[tile], logical);
+            if (unlitGlass && logical == 0)
+                logical = GetUnlitGlassPalette(tiles[source], ext ? ext[source] : 0);
+            REQUIRE_PALETTE(logical < MAP_PALETTES_COUNT,
+                            "Invalid map palette reference %u at %u", logical, offset + cell);
+            if (old != logical)
+            {
+                if (old != MAP_PALETTE_NONE)
+                    state->useCounts[old]--;
+                state->useCounts[logical]++;
+                cells[cell] = logical;
+            }
+            if (tilemap)
+            {
+                u32 bank = state->banks[logical];
+                tilemap[cell] = (tilemap[cell] & 0xFFF) | ((bank == MAP_PALETTE_NONE ? 0 : bank) << 12);
+            }
         }
     }
-    sState->dirty = TRUE;
+    state->dirty = TRUE;
 }
 
 static const u16 *GetBasePalette(u32 logical)

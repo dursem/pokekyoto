@@ -260,29 +260,9 @@ static void DrawMetatileAt(const struct MapLayout *mapLayout, u16 offset, int x,
                  MapPalettesGetReferences(tileset, metatileId));
 }
 
-// Door animation frames (layer type 0xFF) already hold VRAM tile slots rather than tileset tiles.
-static void SetCachedCell(u16 *tilemap, u32 cell, const u16 *tiles, const u8 *ext, s32 tileIndex, bool32 isDoor)
-{
-    if (tileIndex < 0)
-        TileCache_WriteCellPhysical(&tilemap[cell], 0);
-    else if (isDoor)
-        TileCache_WriteCellPhysical(&tilemap[cell], tiles[tileIndex]);
-    else
-        TileCache_WriteCell(&tilemap[cell], tiles[tileIndex], ext != NULL ? ext[tileIndex] : 0);
-}
-
 static void DrawMetatileCached(s32 metatileLayerType, const u16 *tiles, const u8 *ext, u16 offset, const u8 *references)
 {
-    static const u8 sCellOffsets[] = {0, 1, 0x20, 0x21};
-    bool32 isDoor = (metatileLayerType == 0xFF);
-
-    for (u32 i = 0; i < ARRAY_COUNT(sCellOffsets); i++)
-    {
-        u32 cell = offset + sCellOffsets[i];
-        SetCachedCell(gOverworldTilemapBuffer_Bg3, cell, tiles, ext, i, isDoor);
-        SetCachedCell(gOverworldTilemapBuffer_Bg2, cell, tiles, ext, isDoor ? -1 : (s32)(4 + i), isDoor);
-        SetCachedCell(gOverworldTilemapBuffer_Bg1, cell, tiles, ext, (isDoor ? 4 : 8) + i, isDoor);
-    }
+    TileCache_WriteMetatile(offset, tiles, ext, metatileLayerType == 0xFF);
     MapPalettesSetMetatile(offset, metatileLayerType, tiles, ext, references);
     ScheduleBgCopyTilemapToVram(1);
     ScheduleBgCopyTilemapToVram(2);

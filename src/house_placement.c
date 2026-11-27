@@ -139,11 +139,28 @@ static void RestoreWorkbenchFromLayout(void)
     }
 }
 
+static void RestoreRouteLayout(void)
+{
+    const struct MapLayout *layout = gMapHeader.mapLayout;
+    s32 x, y;
+
+    // This yard is rebuilt from its authored terrain and permanent house data.
+    // Discard older cached terrain and furniture at its former display slots;
+    // the house, farm and saved pieces are drawn back in the order below.
+    for (y = 0; y < layout->height; y++)
+        for (x = 0; x < layout->width; x++)
+            MapGridSetMetatileEntryAt(x + MAP_OFFSET, y + MAP_OFFSET, layout->map[y * layout->width + x]);
+}
+
 void HousePlacement_OnMapLoad(void)
 {
+    u8 property = HousePlot_GetProperty();
+
     sEditMode = 0;
-    if (HousePlot_GetProperty() < HOUSE_PROPERTY_COUNT)
+    if (property < HOUSE_PROPERTY_COUNT)
     {
+        if (property == 0 && !HousePlot_IsInterior())
+            RestoreRouteLayout();
         HousePlot_ApplyStage();
         RestoreWorkbenchFromLayout();
         DrawPieces(FALSE);

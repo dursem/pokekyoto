@@ -190,7 +190,7 @@ static bool32 CutRailwayArm(const struct Sprite *sprite, u8 *pixels, s32 lx, s32
     return cut;
 }
 
-void KyotoLamp_Prepare(const struct Sprite *sprite, u32 index)
+void KyotoLamp_Prepare(const struct Sprite *sprite, u32 index, u32 oamCount)
 {
     struct OamData *lamp = NULL;
     s32 lx = sprite->oam.x, ly = sprite->oam.y;
@@ -199,7 +199,7 @@ void KyotoLamp_Prepare(const struct Sprite *sprite, u32 index)
     u8 *pixels = (u8 *)work;
     if (lx >= 256) lx -= 512;
     if (ly >= 160) ly -= 256;
-    for (u32 i = 0; i < 128; i++)
+    for (u32 i = 0; i < oamCount; i++)
     {
         struct OamData *oam = &gMain.oamBuffer[i];
         if (oam->objMode == ST_OAM_OBJ_BLEND && oam->affineMode == ST_OAM_AFFINE_NORMAL
@@ -217,7 +217,7 @@ void KyotoLamp_Prepare(const struct Sprite *sprite, u32 index)
     }
     CpuCopy32(gFieldEffectObjectPic_BallLight, pixels, MASK_BYTES);
     cut = CutRailwayArm(sprite, pixels, lx, ly);
-    for (u32 i = 0; i < 128; i++)
+    for (u32 i = 0; i < oamCount; i++)
     {
         const struct OamData *actor = &gMain.oamBuffer[i];
         s32 ax = actor->x, ay = actor->y, width, height;

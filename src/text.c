@@ -293,7 +293,7 @@ static const u8 sMenuCursorDimensions[][2] =
 static const u8 sTextSpeedFrameDelays[] =
 {
     [OPTIONS_TEXT_SPEED_SLOW]    = 8,
-    [OPTIONS_TEXT_SPEED_MID]     = 4,
+    [OPTIONS_TEXT_SPEED_MID]     = 2,
     [OPTIONS_TEXT_SPEED_FAST]    = 1,
     [OPTIONS_TEXT_SPEED_INSTANT] = 1,
 };
@@ -784,30 +784,37 @@ inline static void GLYPH_COPY(u8 *windowTiles, u32 widthOffset, u32 x0, u32 y0, 
     if (width <= 0)
         return;
 
-    u32 widthMask = (1 << (width * 4)) - 1;
+    u32 widthMask = 0xFFFFFFFFu >> (32 - width * 4);
 
     u32 shift0 = (x0 % 8) * 4, shift8 = 32 - shift0;
+    u32 row = y0 % 8;
+    u32 *dest = (u32 *)(windowTiles + ((x0 / 8) * TILE_SIZE_4BPP) + ((y0 / 8) * widthOffset) + row * 4);
 
-    u32 *alignedWindowTilesX = (u32 *)(windowTiles + ((x0 / 8) * TILE_SIZE_4BPP));
-
-    u32 y1 = y0 + height;
-    for (u32 y = y0; y < y1; y++)
+    for (; height > 0; height--)
     {
         u32 pixels = *glyphPixels++ & widthMask;
 
-        u32 mask = pixels;
-        mask = mask | (mask >> 2);
-        mask = mask | (mask >> 1);
-        mask = mask & 0x11111111;
-        mask = mask * 0xF;
+        if (pixels != 0)
+        {
+            u32 mask = pixels;
+            mask = mask | (mask >> 2);
+            mask = mask | (mask >> 1);
+            mask = mask & 0x11111111;
+            mask = mask * 0xF;
 
-        u32 pixels0 = pixels << shift0, pixels8 = pixels >> shift8;
-        u32 mask0 = mask << shift0, mask8 = mask >> shift8;
+            u32 mask0 = mask << shift0;
+            u32 mask8 = shift0 ? mask >> shift8 : 0;
 
-        u32 *alignedWindowTiles = (u32 *)((u8 *)alignedWindowTilesX + ((y / 8) * widthOffset) + ((y % 8) * 4));
-
-        alignedWindowTiles[0] = (alignedWindowTiles[0] & ~mask0) | pixels0;
-        alignedWindowTiles[8] = (alignedWindowTiles[8] & ~mask8) | pixels8;
+            dest[0] = (dest[0] & ~mask0) | (pixels << shift0);
+            if (mask8 != 0)
+                dest[8] = (dest[8] & ~mask8) | (pixels >> shift8);
+        }
+        dest++;
+        if (++row == 8)
+        {
+            row = 0;
+            dest = (u32 *)((u8 *)dest + widthOffset - TILE_SIZE_4BPP);
+        }
     }
 }
 
@@ -1335,17 +1342,17 @@ static u16 RenderText(struct TextPrinter *textPrinter)
     switch (textPrinter->state)
     {
     case RENDER_STATE_HANDLE_CHAR:
-        if ((JOY_HELD(A_BUTTON | B_BUTTON) && textPrinter->hasPrintBeenSpedUp) || IsPlayerTextSpeedInstant())
+        if (gTextFlags.canABSpeedUpPrint && JOY_HELD(A_BUTTON | B_BUTTON))
+        {
+            textPrinter->hasPrintBeenSpedUp = TRUE;
+            textPrinter->delayCounter = 0;
+        }
+        else if (IsPlayerTextSpeedInstant())
             textPrinter->delayCounter = 0;
 
         if (textPrinter->delayCounter && textPrinter->textSpeed)
         {
             textPrinter->delayCounter--;
-            if (gTextFlags.canABSpeedUpPrint && (JOY_NEW(A_BUTTON | B_BUTTON)))
-            {
-                textPrinter->hasPrintBeenSpedUp = TRUE;
-                textPrinter->delayCounter = 0;
-            }
             return RENDER_UPDATE;
         }
 

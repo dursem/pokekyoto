@@ -70,6 +70,8 @@ static const struct {
     { &gTileset_Petalburg, 2045, 11 },
 };
 
+static EWRAM_DATA const u32 *sTransferredStreamedFrames[ARRAY_COUNT(sStreamedAnimTiles)] = {NULL};
+
 static EWRAM_DATA struct {
     const u16 *src;
     u16 *dest;
@@ -87,6 +89,11 @@ static u32 *sAnimDiscoverySlots;
 
 static void _InitPrimaryTilesetAnimation(void);
 static void _InitSecondaryTilesetAnimation(void);
+
+void TilesetAnims_InvalidateStreamedFrames(void)
+{
+    memset(sTransferredStreamedFrames, 0, sizeof(sTransferredStreamedFrames));
+}
 
 /*
  * PokeKyoto - clean tileset animation base.
@@ -166,17 +173,38 @@ static void UNUSED AppendTilesetAnimToBuffer(const u16 *src, u16 *dest, u16 size
 void TransferTilesetAnimsBuffer(void)
 {
     int i;
+    const u32 *flower = sKyotoGeneralFlowerFrames[(sPrimaryTilesetAnimCounter / GENERAL_FLOWER_FRAME_TICKS)
+                                                % ARRAY_COUNT(sKyotoGeneralFlowerFrames)];
+    const u32 *lavender = sPetalburgLavenderFrames[(sSecondaryTilesetAnimCounter / LAVENDER_FRAME_TICKS)
+                                                 % ARRAY_COUNT(sPetalburgLavenderFrames)];
+    const u32 *largeLavender = sPetalburgLavenderLargeFrames[(sSecondaryTilesetAnimCounter / LAVENDER_LARGE_FRAME_TICKS)
+                                                           % ARRAY_COUNT(sPetalburgLavenderLargeFrames)];
 
     for (i = 0; i < sTilesetDMA3TransferBufferSize; i ++)
         DmaCopy16(3, sTilesetDMA3TransferBuffer[i].src, sTilesetDMA3TransferBuffer[i].dest, sTilesetDMA3TransferBuffer[i].size);
 
     sTilesetDMA3TransferBufferSize = 0;
 
-    // Resolve the cache owner in VBlank, after the frame's scrolling/allocations.
-    // Newly loaded tiles use the same frame through TilesetAnims_GetTileSource.
+    // A newly acquired cache slot already receives the current animation frame.
+    // Existing slots only need another transfer when that frame changes; layout
+    // reloads invalidate these pointers so fixed primary slots refresh as well.
     for (i = 0; i < ARRAY_COUNT(sStreamedAnimTiles); i++)
-        TileCache_TransferAnimatedTile(sStreamedAnimTiles[i].tileset, sStreamedAnimTiles[i].tile,
-            TilesetAnims_GetTileSource(sStreamedAnimTiles[i].tileset, sStreamedAnimTiles[i].tile));
+    {
+        const u32 *source;
+        u32 frameTile = sStreamedAnimTiles[i].frameTile;
+        if (sStreamedAnimTiles[i].tileset == &gTileset_General)
+            source = flower + frameTile * (TILE_SIZE_4BPP / sizeof(u32));
+        else if (frameTile >= LAVENDER_LEGACY_TILES)
+            source = largeLavender + (frameTile - LAVENDER_LEGACY_TILES) * (TILE_SIZE_4BPP / sizeof(u32));
+        else
+            source = lavender + frameTile * (TILE_SIZE_4BPP / sizeof(u32));
+
+        if (source != sTransferredStreamedFrames[i])
+        {
+            TileCache_TransferAnimatedTile(sStreamedAnimTiles[i].tileset, sStreamedAnimTiles[i].tile, source);
+            sTransferredStreamedFrames[i] = source;
+        }
+    }
 }
 
 void InitTilesetAnimations(void)
@@ -246,6 +274,7 @@ void UpdateTilesetAnimations(void)
 
 static void _InitPrimaryTilesetAnimation(void)
 {
+    TilesetAnims_InvalidateStreamedFrames();
     sPrimaryTilesetAnimCounter = 0;
     sPrimaryTilesetAnimCounterMax = 0;
     sPrimaryTilesetAnimCallback = NULL;
@@ -255,6 +284,7 @@ static void _InitPrimaryTilesetAnimation(void)
 
 static void _InitSecondaryTilesetAnimation(void)
 {
+    TilesetAnims_InvalidateStreamedFrames();
     sSecondaryTilesetAnimCounter = 0;
     sSecondaryTilesetAnimCounterMax = 0;
     sSecondaryTilesetAnimCallback = NULL;

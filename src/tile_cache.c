@@ -358,29 +358,13 @@ static u32 AllocateSlot(u32 preferredSlot)
     return SLOT_NONE;
 }
 
-static u32 AcquireTile(u32 tile)
+// Keep allocation out of the resident-cell path. A scroll strip usually reuses
+// tiles that are already loaded; those cells should not save the registers and
+// stack space needed by the much rarer source lookup/allocator/copy sequence.
+static NOINLINE u32 LoadTile(u32 tile)
 {
     u32 slot, index;
     const u32 *src;
-
-    tile = CanonicalTile(tile);
-    if (tile < NUM_TILES_IN_PRIMARY)
-        return tile;
-    if (tile >= NUM_VIRTUAL_TILES)
-        return 0;
-
-    slot = sTileCache.virtualToSlot[tile - NUM_TILES_IN_PRIMARY];
-    if (slot != SLOT_NONE)
-    {
-        // Animation slots past the pool are mapped directly and never handed to another tile.
-        if (IsPoolSlot(slot))
-        {
-            index = slot - TILE_CACHE_FIRST_SLOT;
-            if (!BIT_TEST(sTileCache.pinned, index))
-                sTileCache.slotRefs[index]++;
-        }
-        return slot;
-    }
 
     src = GetTileSource(tile);
     assertf(src != NULL, "Tile cache: virtual tile %u is outside its tileset", tile)
@@ -408,6 +392,30 @@ static u32 AcquireTile(u32 tile)
     return slot;
 }
 
+static u32 AcquireTile(u32 tile, u32 oldSlot)
+{
+    u32 slot, index;
+
+    tile = CanonicalTile(tile);
+    if (tile < NUM_TILES_IN_PRIMARY)
+        return tile;
+    if (tile >= NUM_VIRTUAL_TILES)
+        return 0;
+
+    slot = sTileCache.virtualToSlot[tile - NUM_TILES_IN_PRIMARY];
+    if (slot == SLOT_NONE)
+        return LoadTile(tile);
+
+    // Animation slots past the pool are mapped directly and never handed to another tile.
+    if (slot != oldSlot && IsPoolSlot(slot))
+    {
+        index = slot - TILE_CACHE_FIRST_SLOT;
+        if (!BIT_TEST(sTileCache.pinned, index))
+            sTileCache.slotRefs[index]++;
+    }
+    return slot;
+}
+
 static void ReleaseSlot(u32 slot)
 {
     u32 index;
@@ -431,26 +439,88 @@ static inline u32 GetVirtualTile(u16 tile, u32 ext)
     return (tile & TILEMAP_TILE_NUM_MASK) | (((ext & METATILE_EXT_TILE_HIGH_MASK) >> METATILE_EXT_TILE_HIGH_SHIFT) << 10);
 }
 
-void TileCache_WriteCell(u16 *cell, u16 tile, u32 ext)
+static inline void WriteCell(u16 *cell, u16 tile, u32 ext)
 {
-    u32 slot;
+    u32 slot, oldSlot = *cell & TILEMAP_TILE_NUM_MASK;
+    u32 virtualTile = GetVirtualTile(tile, ext);
 
-    TickIfNewFrame();
+    // Most scrolling cells are fixed primary tiles (including transparent
+    // cells). They have no cache reference to acquire, and an old primary
+    // tile has no reference to release either.
+    if (virtualTile < NUM_TILES_IN_PRIMARY)
+    {
+        if (oldSlot >= TILE_CACHE_FIRST_SLOT)
+            ReleaseSlot(oldSlot);
+        *cell = tile;
+        return;
+    }
+
     // Acquire before releasing, so rewriting a cell with the tile it already shows keeps the slot.
-    slot = AcquireTile(GetVirtualTile(tile, ext));
-    ReleaseSlot(*cell & TILEMAP_TILE_NUM_MASK);
+    // A canonical/resident match already owns this cell's reference: only its
+    // palette/flip attributes change, without an increment/decrement pair.
+    slot = AcquireTile(virtualTile, oldSlot);
+    if (slot != oldSlot)
+        ReleaseSlot(oldSlot);
     *cell = (tile & ~TILEMAP_TILE_NUM_MASK) | slot;
 }
 
-void TileCache_WriteCellPhysical(u16 *cell, u16 tile)
+static inline void WriteCellPhysical(u16 *cell, u16 tile)
 {
     u32 slot = tile & TILEMAP_TILE_NUM_MASK;
 
-    TickIfNewFrame();
     if (IsPoolSlot(slot) && !BIT_TEST(sTileCache.pinned, slot - TILE_CACHE_FIRST_SLOT))
         sTileCache.slotRefs[slot - TILE_CACHE_FIRST_SLOT]++;
     ReleaseSlot(*cell & TILEMAP_TILE_NUM_MASK);
     *cell = tile;
+}
+
+void TileCache_WriteCell(u16 *cell, u16 tile, u32 ext)
+{
+    TickIfNewFrame();
+    WriteCell(cell, tile, ext);
+}
+
+void TileCache_WriteCellPhysical(u16 *cell, u16 tile)
+{
+    TickIfNewFrame();
+    WriteCellPhysical(cell, tile);
+}
+
+void TileCache_WriteMetatile(u32 offset, const u16 *tiles, const u8 *ext, bool32 isDoor)
+{
+    static const u8 offsets[] = {0, 1, 32, 33};
+    static const u8 noExtension[NUM_TILES_PER_METATILE] = {0};
+    u16 *bottom = gOverworldTilemapBuffer_Bg3 + offset;
+    u16 *middle = gOverworldTilemapBuffer_Bg2 + offset;
+    u16 *top = gOverworldTilemapBuffer_Bg1 + offset;
+
+    // A metatile is prepared as one transaction. If VBlank interrupts the
+    // batch, its releases can stay pending until the next cache operation;
+    // none may become reusable earlier than their DMA/map-commit tickets.
+    TickIfNewFrame();
+    if (isDoor)
+    {
+        // Door animations already name physical slots, with an empty middle.
+        for (u32 i = 0; i < ARRAY_COUNT(offsets); i++)
+        {
+            u32 cell = offsets[i];
+            WriteCellPhysical(bottom + cell, tiles[i]);
+            WriteCellPhysical(middle + cell, 0);
+            WriteCellPhysical(top + cell, tiles[4 + i]);
+        }
+    }
+    else
+    {
+        if (ext == NULL)
+            ext = noExtension;
+        for (u32 i = 0; i < ARRAY_COUNT(offsets); i++)
+        {
+            u32 cell = offsets[i];
+            WriteCell(bottom + cell, tiles[i], ext[i]);
+            WriteCell(middle + cell, tiles[4 + i], ext[4 + i]);
+            WriteCell(top + cell, tiles[8 + i], ext[8 + i]);
+        }
+    }
 }
 
 u16 TileCache_Resolve(u16 tile, u32 ext)
@@ -601,6 +671,7 @@ void TileCache_LoadLayout(const struct MapLayout *layout)
 {
     u32 secondaryPins[SLOT_BITMAP_WORDS] = {0};
 
+    TilesetAnims_InvalidateStreamedFrames();
     CpuFill32(0, &sTileCache, sizeof(sTileCache));
     sTileCache.primary = GetTilesetCapacityInfo(layout->primaryTileset);
     sTileCache.secondary = GetTilesetCapacityInfo(layout->secondaryTileset);
@@ -620,6 +691,7 @@ void TileCache_SwitchLayout(const struct MapLayout *layout)
     bool32 wasActive = sTileCache.active;
 
     TickIfNewFrame();
+    TilesetAnims_InvalidateStreamedFrames();
     if (!wasActive)
     {
         CpuFill32(0, &sTileCache, sizeof(sTileCache));
