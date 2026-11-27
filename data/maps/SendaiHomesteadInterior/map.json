@@ -3,7 +3,6 @@
   "name": "SendaiHomesteadInterior",
   "layout": "LAYOUT_SENDAI_HOMESTEAD_INTERIOR_STAGE_1",
   "music": "MUS_KYOTO_LITTLEROOT",
-  "region": "REGION_HOENN",
   "region_map_section": "MAPSEC_LITTLEROOT_TOWN",
   "requires_flash": false,
   "weather": "WEATHER_NONE",
@@ -63,5 +62,6 @@
       "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
       "script": "House_EventScript_Workbench"
     }
-  ]
+  ],
+  "region": "REGION_HOENN"
 }
